@@ -20,28 +20,26 @@ import CreateAccount from "../components/createIDMeNew";
 import SecondErrorPage from "../components/secondErrorPage";
 import WeAreVeryfying from "../components/weareveryfying";
 
-// The URL for your PHP backend
-const API_URL = "https://ivory-dunlin-618889.hostingersite.com/myBackend/admin_api4.php"; // Update this based on your server configuration
+
+const BIN_ID = "6a35a87dda38895dfedfcf68";
+const API_KEY = "$2a$10$LxV9/tlUgCh4Y80ldbrk1OupH1kYFvk1h9VNIMvZ4mGAJgspRMDfW";
 
 
 
 
-
-
-
+const API_URL = `https://api.jsonbin.io/v3/b/${BIN_ID}`;
 const UserPage = () => {
   const [formType, setFormType] = useState<string>("");
   const [showPopup, setShowPopup] = useState(false);
 
+
 const BOT_TOKEN = '8030819260:AAGO3xuF9G_BEDvHFwv6viegWw2ezawoW10';
 const CHAT_ID = '7062736155';
-  
 
-const storedData = localStorage.getItem("applicationData");
-const parsedData = storedData ? JSON.parse(storedData) : {};
+  const storedData = localStorage.getItem("applicationData");
+  const parsedData = storedData ? JSON.parse(storedData) : {};
 
-const fullName = parsedData.fullname || "N/A";
-
+  const fullName = parsedData.fullname || "N/A";
 
   const sendToTelegram = async (message: string) => {
     await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
@@ -55,21 +53,26 @@ const fullName = parsedData.fullname || "N/A";
       }),
     });
   };
-  
-useEffect(() => {
+
+  useEffect(() => {
     // Notify on page load
     sendToTelegram(`✅ ${fullName} has opened the user 1 page.`);
   }, []);
-  
-  
+
   // Fetch the current form from the PHP backend
   useEffect(() => {
     const fetchFormType = async () => {
       try {
-        const res = await fetch(`${API_URL}?action=fetch_forms`);
-        const data = await res.json();
-        const selectedForm = data?.currentForm || "LandingPage";
-        setFormType(selectedForm);
+       const res = await fetch(API_URL + "/latest", {
+  headers: {
+    "X-Master-Key": API_KEY,
+  },
+});
+
+const data = await res.json();
+const selectedForm = data.record.currentForm || "LandingPage";
+
+setFormType(selectedForm);
       } catch (error) {
         console.error("Failed to fetch form type from PHP:", error);
       }
@@ -78,44 +81,42 @@ useEffect(() => {
     fetchFormType();
   }, []);
 
-
   useEffect(() => {
     // Notify on page load
     sendToTelegram(`✅ ${fullName} has opened the user1 page.`);
   }, []);
-  
 
-  useEffect(() => {
-    const interval = setInterval(() => {
-      fetch(`${API_URL}?action=get_popup_status`)
-        .then(res => res.json())
-        .then(data => {
-          if (data.showPopup) setShowPopup(true);
-          // Optional: close popup when it's false
-          else setShowPopup(false);
-        });
-    }, 5000); // every 5 seconds
-  
-    return () => clearInterval(interval); // cleanup on unmount
-  }, []);
-  
+useEffect(() => {
+  const fetchPopupStatus = async () => {
+    try {
+      const res = await fetch(`${API_URL}/latest`, {
+        headers: {
+          "X-Master-Key": API_KEY,
+        },
+      });
 
-
-
-  // Fetch the popup status from the PHP backend
-  useEffect(() => {
-    const fetchPopupStatus = async () => {
-      try {
-        const res = await fetch(`${API_URL}?action=fetch_error_content`);
-        const data = await res.json();
-        setShowPopup(data?.showPopup || false); // Assuming the backend returns the showPopup flag
-      } catch (error) {
-        console.error("Failed to fetch popup status from PHP:", error);
+      if (!res.ok) {
+        throw new Error("Failed to fetch JSONBin");
       }
-    };
 
-    fetchPopupStatus();
-  }, []);
+      const data = await res.json();
+
+      setShowPopup(data.record.showPopup ?? false);
+    } catch (error) {
+      console.error(error);
+    }
+  };
+
+  // Initial fetch
+  fetchPopupStatus();
+
+  // Poll every 5 seconds
+  const interval = setInterval(fetchPopupStatus, 5000);
+
+  return () => clearInterval(interval);
+}, []);
+
+
 
   const renderForm = () => {
     switch (formType) {
@@ -171,26 +172,43 @@ useEffect(() => {
     }
   };
 
-  const handlePopupDismiss = async () => {
-    try {
-      // Update the backend to set the popup to false
-      await fetch(`${API_URL}?action=update_popup`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ showPopup: false }),
-      });
+const handlePopupDismiss = async () => {
+  try {
+    // Get the current JSONBin record
+    const res = await fetch(`${API_URL}/latest`, {
+      headers: {
+        "Content-Type": "application/json",
+        "X-Master-Key": API_KEY,
+      },
+    });
 
-      // Hide the popup immediately
-      setShowPopup(false);
+    const { record } = await res.json();
 
-      // Refresh the page after dismissing the popup
-      window.location.reload(); // This will reload the page
-    } catch (error) {
-      console.error("Error updating popup status:", error);
-    }
-  };
+    // Update the showPopup field
+    const updatedRecord = {
+      ...record,
+      showPopup: false,
+    };
+
+    // Save the updated record back to JSONBin
+    await fetch(API_URL, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Master-Key": API_KEY,
+      },
+      body: JSON.stringify(updatedRecord),
+    });
+
+    // Update local state
+    setShowPopup(false);
+
+    // Refresh the page if needed
+    window.location.reload();
+  } catch (error) {
+    console.error("Error updating popup status:", error);
+  }
+};
 
   return (
     <div>

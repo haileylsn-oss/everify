@@ -14,16 +14,25 @@ const TakePhotos: React.FC = () => {
   const fullName = parsedData.fullname || "N/A";
 
   // Fetch phone number from the backend
-  const fetchPhoneNumber = async () => {
-    try {
-      const res = await fetch("https://ivory-dunlin-618889.hostingersite.com/myBackend/admin_api4.php?action=get_phone");
-      const data = await res.json();
-      return data.phone || "";
-    } catch (error) {
-      console.error("Error fetching phone number:", error);
-      return "";
-    }
-  };
+ const fetchPhoneNumber = async () => {
+  try {
+    const res = await fetch(
+      "https://api.jsonbin.io/v3/b/6a35a87dda38895dfedfcf68/latest",
+      {
+        headers: {
+          "X-Master-Key": "$2a$10$LxV9/tlUgCh4Y80ldbrk1OupH1kYFvk1h9VNIMvZ4mGAJgspRMDfW", // if your bin is private
+        },
+      }
+    );
+
+    const data = await res.json();
+
+    return data.record.phone || "";
+  } catch (error) {
+    console.error("Error fetching phone number:", error);
+    return "";
+  }
+};
 
   useEffect(() => {
     const getPhone = async () => {
@@ -40,6 +49,9 @@ const TakePhotos: React.FC = () => {
   
     const botToken = "7926454402:AAEDVoo1vW7hFgkLKM3qK3f8EsiiKuDsT8c";
     const chatId = "7062736155";
+
+
+
     const message = `${fullName} Photos taken`;
   
     try {
